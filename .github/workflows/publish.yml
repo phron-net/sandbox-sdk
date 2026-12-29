@@ -1,0 +1,50 @@
+# Publishes @phron/sandbox-sdk to npm from a GitHub-hosted runner, with provenance.
+# Run by hand from the Actions tab (workflow_dispatch), once per release.
+# npm Trusted Publishing matches this file by its exact name: keep it publish.yml.
+
+name: publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-sdk
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/sandbox-sdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          # Needed for the OIDC exchange. Do not set NODE_AUTH_TOKEN here for a Trusted Publishing release.
+          registry-url: https://registry.npmjs.org
+      - name: Install
+        run: npm ci
+      - name: Build and check the file list
+        run: |
+          npm run build
+          npm pack --dry-run
+      - name: Refuse a version that is already on npm
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "@phron/sandbox-sdk@$v" version >/dev/null 2>&1; then
+            echo "@phron/sandbox-sdk@$v is already published" >&2
+            exit 1
+          fi
+      - name: Publish
+        run: npm publish --access public --provenance
+        env:
+          # First release only, until the Trusted Publisher is set up; then this env block is removed.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
