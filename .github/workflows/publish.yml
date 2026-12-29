@@ -45,6 +45,3 @@ jobs:
           fi
       - name: Publish
         run: npm publish --access public --provenance
-        env:
-          # First release only, until the Trusted Publisher is set up; then this env block is removed.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
