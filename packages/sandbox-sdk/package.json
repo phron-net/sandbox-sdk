@@ -7,7 +7,7 @@
     "sandbox",
     "sandbox-sdk",
     "ai-agents",
-    "gvisor",
+    "standard",
     "code-execution"
   ],
   "license": "Apache-2.0",

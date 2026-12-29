@@ -150,7 +150,7 @@ function sizeOf(size: CreateInput["size"]) {
   };
 }
 
-/** Phron Sandboxes: gVisor by default, VM sandboxes from the `computer` template. */
+/** Phron Sandboxes: standard by default, VM sandboxes from the `computer` template. */
 export function phron(options: PhronOptions = {}): PhronProvider {
   const domain = options.domain ?? (process.env.PHRON_DOMAIN || "phronsandbox.com");
   const apiUrl = options.apiUrl ?? (process.env.PHRON_API_URL || `https://api.${domain}`);

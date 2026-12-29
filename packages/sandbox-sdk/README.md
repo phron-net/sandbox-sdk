@@ -23,7 +23,7 @@ files, processes, previews, pause and terminals, and needs no other dependency. 
 
 ## Two classes of sandbox
 
-- **gVisor sandboxes**, the default (template `base`).
+- **standard sandboxes**, the default (template `base`).
 - **VM sandboxes**: a virtual machine with its own Linux kernel, Docker, systemd and a desktop, made
   from the template `computer`: `phron({ template: "computer" })`. It comes in fixed sizes.
 
