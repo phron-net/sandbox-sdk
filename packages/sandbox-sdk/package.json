@@ -1,0 +1,57 @@
+{
+  "name": "@phron/sandbox-sdk",
+  "version": "0.1.0",
+  "description": "Phron Sandboxes provider for Sandbox SDK: run @opencoredev/sandbox-sdk on Phron.",
+  "keywords": [
+    "phron",
+    "sandbox",
+    "sandbox-sdk",
+    "ai-agents",
+    "gvisor",
+    "code-execution"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phron-net/sandbox-sdk.git",
+    "directory": "packages/sandbox-sdk"
+  },
+  "homepage": "https://github.com/phron-net/sandbox-sdk",
+  "bugs": "https://github.com/phron-net/sandbox-sdk/issues",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "bun": ">=1.3",
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run test/phron.test.ts",
+    "test:live": "vitest run test/conformance.live.test.ts"
+  },
+  "peerDependencies": {
+    "@opencoredev/sandbox-sdk": ">=1.7.0 <2"
+  },
+  "devDependencies": {
+    "@opencoredev/sandbox-sdk": "1.7.0",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
