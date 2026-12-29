@@ -45,12 +45,8 @@ const deadlineTag = "sandbox-sdk-deadline";
 const shortestLifetimeSeconds = 60;
 const longestLifetimeSeconds = 365 * 24 * 60 * 60;
 const longestIdleSeconds = 24 * 60 * 60;
-/**
- * A reconnect sets the sandbox's lifetime from the deadline tag, and Phron counts that lifetime from
- * when it received the create, slightly after the tag's clock started. The margin keeps the result
- * inside what Phron accepts at both ends.
- */
-const deadlineMarginMs = 5_000;
+/** Keeps the deadline of the longest `timeoutMs` under the longest lifetime Phron accepts. */
+const longestDeadlineMarginMs = 5_000;
 
 const presets = {
   small: { cpu: 1, memoryMb: 2048 },
@@ -115,14 +111,19 @@ function lifetime({ timeoutMs, idleTimeoutMs }: CreateInput) {
   return { autoPause: idleTimeoutMs !== undefined, timeout: seconds };
 }
 
-/** The deadline tag of a sandbox asked for with `timeoutMs`, as the adapter reads it: epoch ms. */
-function deadlineOf(createdAt: number, timeoutMs: number | undefined) {
+/**
+ * The deadline tag of a sandbox asked for with `timeoutMs`, as the adapter reads it: epoch ms.
+ *
+ * A connect asks Phron for the time left until the tag, and Phron adds the sandbox's age and refuses
+ * a lifetime under 60 s. The age starts when Phron records the sandbox, up to the request timeout
+ * after `createdAt`, so a tag sooner than `shortestMs` could be refused.
+ */
+function deadlineOf(createdAt: number, timeoutMs: number | undefined, shortestMs: number) {
   if (timeoutMs === undefined) return undefined;
 
-  const shortest = shortestLifetimeSeconds * 1000 + deadlineMarginMs;
-  const longest = longestLifetimeSeconds * 1000 - deadlineMarginMs;
+  const longest = longestLifetimeSeconds * 1000 - longestDeadlineMarginMs;
 
-  return String(createdAt + Math.min(Math.max(timeoutMs, shortest), longest));
+  return String(createdAt + Math.min(Math.max(timeoutMs, shortestMs), longest));
 }
 
 function sizeOf(size: CreateInput["size"]) {
@@ -156,6 +157,8 @@ export function phron(options: PhronOptions = {}): PhronProvider {
   // Never undefined: the E2B adapter would then send E2B_API_KEY to Phron.
   const apiKey = options.apiKey ?? process.env.PHRON_API_KEY ?? "";
   const requestTimeoutMs = options.requestTimeoutMs ?? 60_000;
+  // The create is sent once and ends within the request timeout. See deadlineOf.
+  const shortestDeadlineMs = shortestLifetimeSeconds * 1000 + requestTimeoutMs;
 
   // The E2B adapter reads this variable whenever it has no sandboxUrl, and would send it sandbox tokens.
   const checkEnvironment = () => {
@@ -216,7 +219,7 @@ export function phron(options: PhronOptions = {}): PhronProvider {
         ...input.labels,
         "sandbox-sdk": "1",
         [keyTag]: input.key,
-        [deadlineTag]: deadlineOf(createdAt, input.timeoutMs),
+        [deadlineTag]: deadlineOf(createdAt, input.timeoutMs, shortestDeadlineMs),
       },
       envVars: input.env,
     };
@@ -240,6 +243,18 @@ export function phron(options: PhronOptions = {}): PhronProvider {
     try {
       // No caller signal on the request above: an aborted create could still succeed remotely.
       const info = await base.connect(id);
+
+      // That connect set the lifetime from the tag. Where the tag is later than timeoutMs, set what
+      // was asked again. It counts from now, so it is never under Phron's minimum.
+      if (input.timeoutMs !== undefined && input.timeoutMs < shortestDeadlineMs)
+        await http.request({
+          method: "POST",
+          path: "/sandboxes/{id}/timeout",
+          params: { id },
+          sandboxId: id,
+          body: { timeout: Math.ceil(input.timeoutMs / 1000) },
+          idempotencyKey: "replayable",
+        });
 
       if (input.signal?.aborted) throw fail("Creation aborted.", "aborted", id);
 

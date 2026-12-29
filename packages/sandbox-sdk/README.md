@@ -57,7 +57,8 @@ traffic elsewhere. `E2B_API_KEY` is never sent to Phron.
   `{ cpu, memoryMb, diskGb? }`. [Which sizes exist](https://phron.net/docs/sandboxes/quotas-and-limits/).
 - `timeoutMs`: the sandbox is deleted after this time (60 s to 365 days). **Without it or
   `idleTimeoutMs`, Phron deletes a sandbox 5 minutes after create.** It still pauses when it has
-  been idle for its template's idle timeout. Below 65 s, a sandbox can last up to 65 s.
+  been idle for its template's idle timeout. Under 2 minutes, connecting to the sandbox again (from
+  another client, or on resume) can extend it to 2 minutes after create.
 - `idleTimeoutMs`: the sandbox pauses after this time without activity (60 s to 24 hours) and is
   kept. Not together with `timeoutMs`. A background process with no client attached is not activity.
 - `env` and `secrets`: set as environment variables of the sandbox, up to 64 KiB together. A pause

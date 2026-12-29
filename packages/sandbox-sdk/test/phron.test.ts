@@ -5,6 +5,9 @@ import { phron } from "../src/index.js";
 
 interface Box {
   state: "running" | "paused";
+  /** When Phron recorded the sandbox, and the lifetime it has from then, in seconds. */
+  createdAt?: number;
+  lifetime?: number;
   metadata: Record<string, string>;
   files: Map<string, Uint8Array>;
 }
@@ -14,6 +17,8 @@ let requests: { method: string; url: URL; body: unknown; headers: Headers }[];
 let created: number;
 /** Answers the next create instead of making a sandbox. */
 let refusal: { status: number; message: string } | undefined;
+/** How long after it was sent a create is recorded. Needs a mocked clock. */
+let createDelayMs: number;
 
 const reply = (body: unknown, status = 200) =>
   new Response(body === undefined ? null : JSON.stringify(body), {
@@ -22,6 +27,20 @@ const reply = (body: unknown, status = 200) =>
   });
 
 const missing = () => reply({ code: 404, message: "not found" }, 404);
+
+/** Phron's rule for a timeout: it adds the sandbox's age, and takes no lifetime under 60 s. */
+function setLifetime(box: Box, timeout: number | undefined) {
+  if (timeout === undefined) return undefined;
+
+  const age = Math.max(0, Math.floor((Date.now() - box.createdAt!) / 1000));
+
+  if (age + timeout < 60)
+    return reply({ code: 400, message: "The maximum lifetime is 1 minute to 365 days." }, 400);
+
+  box.lifetime = age + timeout;
+
+  return undefined;
+}
 
 const describeBox = (sandboxID: string, box: Box) => ({
   sandboxID,
@@ -68,7 +87,14 @@ async function fake(input: string | URL, init: RequestInit = {}): Promise<Respon
     if (refusal) return reply({ code: refusal.status, message: refusal.message }, refusal.status);
 
     const sandboxID = `sb${++created}`;
-    boxes.set(sandboxID, { state: "running", metadata: body.metadata, files: new Map() });
+    if (createDelayMs) vi.mocked(Date.now).mockReturnValue(Date.now() + createDelayMs);
+    boxes.set(sandboxID, {
+      state: "running",
+      createdAt: Date.now(),
+      lifetime: body.timeout,
+      metadata: body.metadata,
+      files: new Map(),
+    });
 
     return reply(connection(sandboxID), 201);
   }
@@ -95,7 +121,7 @@ async function fake(input: string | URL, init: RequestInit = {}): Promise<Respon
   if (action === "connect") {
     box.state = "running";
 
-    return reply(connection(id));
+    return setLifetime(box, body.timeout) ?? reply(connection(id));
   }
 
   if (action === "pause") {
@@ -104,7 +130,8 @@ async function fake(input: string | URL, init: RequestInit = {}): Promise<Respon
     return new Response(null, { status: 204 });
   }
 
-  if (action === "timeout") return new Response(null, { status: 204 });
+  if (action === "timeout")
+    return setLifetime(box, body.timeout) ?? new Response(null, { status: 204 });
 
   return reply(describeBox(id, box));
 }
@@ -129,6 +156,7 @@ beforeEach(() => {
   requests = [];
   created = 0;
   refusal = undefined;
+  createDelayMs = 0;
   vi.stubGlobal("fetch", fake);
   vi.stubEnv("PHRON_API_KEY", "phron-test-key");
   vi.stubEnv("PHRON_DOMAIN", "");
@@ -188,7 +216,7 @@ describe("create", () => {
   });
 
   test.each([
-    [60_000, now + 65_000],
+    [60_000, now + 120_000],
     [365 * 24 * 60 * 60 * 1000, now + 365 * 24 * 60 * 60 * 1000 - 5_000],
   ])("keeps the deadline of timeoutMs %i inside what Phron accepts", async (timeoutMs, tag) => {
     vi.spyOn(Date, "now").mockReturnValue(now);
@@ -286,6 +314,37 @@ test("the environment goes to Phron, and the sandbox records only the secret nam
 });
 
 describe("lifetime", () => {
+  test("a connect never asks for less than Phron's minimum, however late the create lands", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    createDelayMs = 59_000;
+
+    const box = await createSandbox(phron(), { timeoutMs: 60_000 });
+
+    expect(createRequest().body).toMatchObject({
+      timeout: 60,
+      metadata: { "sandbox-sdk-deadline": String(now + 120_000) },
+    });
+    // Our own connect took the tag's time, then the create set back what was asked.
+    expect(sentTo("/timeout").at(-1)!.body).toEqual({ timeout: 60 });
+    expect(boxes.get(box.id)!.lifetime).toBe(60);
+
+    // The last moment before the tag, where the least is left to ask for.
+    clock.mockReturnValue(now + 119_999);
+    await connectSandbox(phron(), box.id);
+
+    expect(boxes.get(box.id)!.lifetime).toBeGreaterThanOrEqual(60);
+  });
+
+  test("the shortest deadline follows the request timeout", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(now);
+
+    await createSandbox(phron({ requestTimeoutMs: 10_000 }), { timeoutMs: 60_000 });
+
+    expect(createRequest().body).toMatchObject({
+      metadata: { "sandbox-sdk-deadline": String(now + 70_000) },
+    });
+  });
+
   test("a reconnect restores what is left of timeoutMs", async () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);
     const box = await createSandbox(phron(), { timeoutMs: 600_000 });
