@@ -21,14 +21,20 @@ files, processes, previews, pause and terminals, and needs no other dependency. 
 [the Phron docs](https://phron.net/docs/sandboxes/) and
 [pricing](https://phron.net/pricing/sandboxes/).
 
-## Two classes of sandbox
+## Three types of Sandbox
 
-- **standard sandboxes**, the default (template `base`).
-- **VM sandboxes**: a virtual machine with its own Linux kernel, Docker, systemd and a desktop, made
-  from the template `computer`: `phron({ template: "computer" })`. It comes in fixed sizes.
+You choose the type with the template.
+
+| Type                   | What it is                                                              | Option                                             |
+| ---------------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
+| **Standard Sandbox**   | An isolated environment for running code (default)                      | `phron()`                                          |
+| **Standard Devbox**    | A full Linux machine with its own kernel, Docker, systemd and a desktop | `phron({ template: "computer" })`                  |
+| **Performance Devbox** | The same Devbox on faster processors, with more sizes                   | `phron({ template: "computer@cpu=performance" })`  |
+
+Devboxes come in fixed sizes and have their own [prices](https://phron.net/pricing/devbox/).
 
 Sandboxes run in Europe, by default in Falkenstein. `phron({ template: "base@hel1" })` selects
-Helsinki.
+Helsinki. The Performance Devbox is offered in Germany only.
 
 ## Environment variables
 

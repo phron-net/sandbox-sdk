@@ -22,8 +22,8 @@ export interface PhronOptions {
   /** Defaults to PHRON_API_KEY; required on first use. */
   apiKey?: string;
   /**
-   * Template name or ID. Default: `base`. Add `@hel1` for Helsinki (`base@hel1`). The template
-   * `computer` makes a VM sandbox.
+   * Template name or ID. Default: `base`, a Standard Sandbox. `computer` makes a Standard
+   * Devbox, `computer@cpu=performance` a Performance Devbox. Add `@hel1` for Helsinki (`base@hel1`).
    */
   template?: string;
   /** Sandbox domain. Defaults to PHRON_DOMAIN, then phronsandbox.com. */
@@ -150,7 +150,7 @@ function sizeOf(size: CreateInput["size"]) {
   };
 }
 
-/** Phron Sandboxes: standard by default, VM sandboxes from the `computer` template. */
+/** Phron: a Standard Sandbox by default, a Devbox from the `computer` template. */
 export function phron(options: PhronOptions = {}): PhronProvider {
   const domain = options.domain ?? (process.env.PHRON_DOMAIN || "phronsandbox.com");
   const apiUrl = options.apiUrl ?? (process.env.PHRON_API_URL || `https://api.${domain}`);
