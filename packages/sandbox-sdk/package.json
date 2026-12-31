@@ -1,6 +1,6 @@
 {
   "name": "@phron/sandbox-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Phron Sandboxes provider for Sandbox SDK: run @opencoredev/sandbox-sdk on Phron.",
   "keywords": [
     "phron",
