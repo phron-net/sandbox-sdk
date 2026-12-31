@@ -27,9 +27,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
-          # Needed for the OIDC exchange. Do not set NODE_AUTH_TOKEN here for a Trusted Publishing release.
-          registry-url: https://registry.npmjs.org
+          # Node 24 ships npm 11.5.1 or later, which Trusted Publishing needs. No registry-url here: setup-node would
+          # write a placeholder NODE_AUTH_TOKEN, which npm sends instead of the OIDC exchange (E404 on publish, 2026-12-31).
+          node-version: 24
       - name: Install
         run: npm ci
       - name: Build and check the file list
@@ -44,4 +44,4 @@ jobs:
             exit 1
           fi
       - name: Publish
-        run: npm publish --access public --provenance
+        run: npm publish --access public --provenance --registry https://registry.npmjs.org/
